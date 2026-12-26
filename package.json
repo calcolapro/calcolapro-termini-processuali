@@ -1,0 +1,12 @@
+{
+  "name": "calcolapro-termini-processuali",
+  "version": "1.0.0",
+  "description": "Computo dei termini processuali civili italiani: art. 155 c.p.c., sospensione feriale, termini a ritroso e memorie 171-ter. Zero dipendenze.",
+  "main": "termini-processuali.js",
+  "files": ["termini-processuali.js", "README.md", "LICENSE"],
+  "scripts": { "test": "node test.js" },
+  "keywords": ["termini-processuali", "codice-procedura-civile", "legal", "italy", "deadline", "171-ter"],
+  "author": "CalcolaPro",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/calcolapro/calcolapro-termini-processuali.git" }
+}

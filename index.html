@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scadenzario 171-ter: memorie di più udienze in una tabella</title>
+<meta name="description" content="Incolla le date delle udienze e ottieni costituzione del convenuto e memorie 171-ter di tutte le cause, da scaricare in CSV o nel calendario.">
+<link rel="canonical" href="https://calcolapro.github.io/calcolapro-termini-processuali/">
+<style>
+:root{--ink:#14213d;--mut:#51607a;--line:#d5dce8;--ac:#1d4e89;--bg:#f5f7fb}
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 Georgia,'Times New Roman',serif;color:var(--ink);background:var(--bg)}
+main{max-width:960px;margin:0 auto;padding:40px 16px 64px}h1{font-size:clamp(1.6rem,5vw,2.3rem);line-height:1.2;margin:0 0 12px}h2{font-size:1.25rem;margin:36px 0 8px}
+label,button,table,textarea,.msg{font-family:system-ui,-apple-system,'Segoe UI',sans-serif}label{font-size:.95rem;font-weight:600}
+textarea{width:100%;min-height:150px;padding:12px;border:1px solid var(--line);border-radius:8px;font-size:1rem;margin:6px 0 10px;background:#fff}
+.opz{font-weight:400;display:block;margin:4px 0}.bar{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+button{padding:11px 18px;border-radius:8px;border:1px solid var(--ac);background:#fff;color:var(--ac);font-weight:600;font-size:.95rem;cursor:pointer}button.p{background:var(--ac);color:#fff}button:disabled{opacity:.45;cursor:default}
+.tw{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:8px}table{border-collapse:collapse;width:100%;font-size:.9rem}th,td{text-align:left;padding:9px 12px;border-bottom:1px solid var(--line);white-space:nowrap}tr:last-child td{border-bottom:0}
+.err{color:#a4262c}.msg{color:var(--mut);font-size:.92rem}a{color:var(--ac)}
+</style>
+</head>
+<body><main>
+<h1>Scadenzario 171-ter per più udienze</h1>
+<p>Scrivi una causa per riga, con il nome e la data dell'udienza di comparizione. La tabella mostra l'ultimo giorno utile per la costituzione del convenuto (70 giorni prima) e per le tre memorie integrative (40, 20 e 10 giorni prima).</p>
+<label for="in">Cause e udienze</label>
+<textarea id="in" spellcheck="false">Rossi / Bianchi; 20/05/2027
+Condominio Via Verdi; 15/09/2027
+Alfa Srl / Beta Spa; 12/10/2027</textarea>
+<label class="opz"><input type="checkbox" id="sosp" checked> Applica la sospensione feriale (1-31 agosto)</label>
+<label class="opz"><input type="checkbox" id="roma"> Ufficio di Roma: 29 giugno festivo</label>
+<div class="bar"><button class="p" id="go">Crea lo scadenzario</button><button id="csv" disabled>Scarica CSV</button><button id="ics" disabled>Scarica calendario (.ics)</button></div>
+<p class="msg" id="msg" aria-live="polite"></p>
+<div class="tw"><table><thead><tr><th>Causa</th><th>Udienza</th><th>Convenuto</th><th>1ª memoria</th><th>2ª memoria</th><th>3ª memoria</th></tr></thead><tbody id="tb"></tbody></table></div>
+<h2>Come conta</h2>
+<p>Il giorno dell'udienza è escluso. Se la scadenza cade di sabato o in un giorno festivo si torna al giorno utile precedente, come indicato dalla Cassazione per i termini a ritroso (sentenza 14767/2014). I giorni di agosto si saltano. Se il giudice sposta l'udienza con il decreto dell'articolo 171-bis, le tre memorie vanno ricalcolate sulla nuova data.</p>
+<p>I nomi delle cause restano nel tuo browser: la pagina non invia nulla. Il codice è aperto, con licenza MIT, <a href="https://github.com/calcolapro/calcolapro-termini-processuali">su GitHub</a>. Per appello, Cassazione, opposizioni e termini a mesi usa il calcolatore completo di <a href="https://calcolapro.com/calcolo-termini-processuali/">calcolapro.com</a>.</p>
+<p class="msg">Aiuto al conteggio: verifica sempre ogni scadenza prima di depositare.</p>
+</main>
+<script src="termini-processuali.js"></script>
+<script>
+(function(){
+var $=function(i){return document.getElementById(i)},righe=[];
+var H=['Costituzione del convenuto','Prima memoria 171-ter','Seconda memoria 171-ter','Terza memoria 171-ter'];
+function it(s){return s.split('-').reverse().join('/')}
+function gs(s){return new Date(s+'T00:00:00Z').toLocaleDateString('it-IT',{weekday:'short',timeZone:'UTC'})+' '+it(s)}
+function run(){
+  var err=[];righe=[];
+  $('in').value.split('\n').forEach(function(l,i){
+    if(!l.trim())return;
+    var m=/^(.*?)[;,\t ]*\s(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})\s*$/.exec(' '+l);
+    if(!m){err.push('Riga '+(i+1)+': manca una data nel formato gg/mm/aaaa.');return}
+    var d=m[4]+'-'+('0'+m[3]).slice(-2)+'-'+('0'+m[2]).slice(-2),o={sospensione:$('sosp').checked,roma:$('roma').checked};
+    try{
+      var c=TerminiProcessuali.scadenza(d,{giorni:70,ritroso:true,sospensione:o.sospensione,roma:o.roma}).scadenza;
+      righe.push([m[1].trim()||'Causa '+(righe.length+1),d,c].concat(TerminiProcessuali.memorie171ter(d,o).map(function(x){return x.scadenza})));
+    }catch(e){err.push('Riga '+(i+1)+': la data non esiste.')}
+  });
+  var tb=$('tb');tb.textContent='';
+  righe.forEach(function(r){var tr=document.createElement('tr');r.forEach(function(c,i){var td=document.createElement('td');td.textContent=i?gs(c):c;tr.appendChild(td)});tb.appendChild(tr)});
+  $('msg').textContent=err.length?err.join(' '):righe.length+(righe.length===1?' causa':' cause')+' in tabella.';$('msg').className='msg'+(err.length?' err':'');
+  $('csv').disabled=$('ics').disabled=!righe.length;
+}
+function giu(n,t,x){var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([x],{type:t}));a.download=n;a.click();setTimeout(function(){URL.revokeObjectURL(a.href)},1000)}
+$('go').onclick=run;
+$('csv').onclick=function(){giu('scadenzario.csv','text/csv;charset=utf-8','\ufeff'+[['Causa','Udienza'].concat(H)].concat(righe.map(function(r){return r.map(function(c,i){return i?it(c):c})})).map(function(r){return r.map(function(c){c=String(c);if(/^[=+\-@]/.test(c))c="'"+c;return '"'+c.replace(/"/g,'""')+'"'}).join(';')}).join('\r\n'))};
+$('ics').onclick=function(){
+  var x=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//CalcolaPro//Scadenzario//IT'];
+  righe.forEach(function(r,i){H.forEach(function(h,j){var g=r[j+2].replace(/-/g,'');x.push('BEGIN:VEVENT','UID:'+g+'-'+i+'-'+j+'@calcolapro.github.io','DTSTAMP:'+g+'T000000Z','DTSTART;VALUE=DATE:'+g,'SUMMARY:'+(h+': '+r[0]).replace(/([\\,;])/g,'\\$1'),'END:VEVENT')})});
+  x.push('END:VCALENDAR');giu('scadenzario.ics','text/calendar;charset=utf-8',x.join('\r\n'))};
+run();
+})();
+</script>
+</body></html>
